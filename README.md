@@ -64,32 +64,26 @@ some-long-task; blip --exit-code $LASTEXITCODE "任务结束"
 
 ## Codex CLI（WSL）
 
-交互式 Codex CLI 可以把回合结束、人工审批和提问转发到 Windows Blip。已通过自动审批的操作不会产生人工审批提醒。
+Codex CLI 的原生 `notify` 可以把回合完成提醒发到 Windows Blip。回调可能略早于终端界面显示回合结束。
 
 1. 启动 Windows Blip。在 WSL 中检查依赖和连通性。
 
    ```bash
    command -v codex bash jaq curl
-   /usr/bin/script --version
    curl --noproxy '*' --fail --show-error --silent --max-time 3 "${BLIP_URL:-http://127.0.0.1:7788}/health"
    ```
 
    健康检查应返回 `"ok":true`。如果 WSL 的回环地址无法访问宿主机，先把 `BLIP_URL` 设为 WSL 可访问的 Windows Blip 地址，再重试。
 
-2. 在仓库根目录安装启动命令。
+2. 在 Codex 用户配置文件 `${CODEX_HOME:-$HOME/.codex}/config.toml` 的第一个 TOML 表之前设置 `notify`，把路径换成当前 checkout 中脚本的绝对路径。
 
-   ```bash
-   mkdir -p "$HOME/.local/bin"
-   ln -s "$(pwd -P)/scripts/codex-blip.sh" "$HOME/.local/bin/codex-blip"
+   ```toml
+   notify = ["bash", "/path/to/blip/scripts/codex-notify-blip.sh"]
    ```
 
-   如果链接已存在，先确认它指向当前 checkout 的 `scripts/codex-blip.sh`。也可以直接运行 `./scripts/codex-blip.sh`。
+3. 重新启动 `codex`，发一条短消息，确认 Blip 收到完成提醒。人工审批和提问仍在 Codex 界面中显示。
 
-3. 在终端里用 `codex-blip` 启动新会话，或用 `codex-blip resume --last` 继续会话。若 `~/.local/bin` 不在 `PATH` 中，直接运行 `~/.local/bin/codex-blip`。发一条短消息，确认 Codex 回合结束后 Blip 收到提醒。
-
-启动脚本调用现有的 `codex`，并为当前交互会话启用终端通知转发。非交互调用会直接交给 Codex。依赖为 Bash、util-linux 的 `script`、`jaq` 和 `curl`。
-
-**迁移旧配置。** 如果曾为 Blip 配置 `notify`，从 Codex 用户配置的 `config.toml` 移除指向 `codex-notify-blip.sh` 的那一项。如果还添加过 Blip 的 `PermissionRequest` 或匹配 `request_user_input` 的 `PreToolUse` hook，从 `hooks.json` 中移除对应项。旧的 [WSL notify 脚本](scripts/codex-notify-blip.sh)和 [Windows PowerShell notify 脚本](scripts/codex-notify-blip.ps1)接收 Codex 的完成回调，回调可能早于交互界面显示回合结束。
+**迁移旧配置。** 如果 Fish 函数把 `codex` 转发到了 `codex-blip`，恢复为 `command codex $argv`，保留原有代理设置。若曾添加 Blip 的 `PermissionRequest` 或匹配 `request_user_input` 的 `PreToolUse` hook，从 `hooks.json` 中移除对应项。
 
 ## HTTP
 
